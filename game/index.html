@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Embervale — Survive the Ashen Vale</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #1a2416; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #f2ead8; }
+  #game { display: block; width: 1280px; height: 800px; }
+  #wrap { position: relative; width: 1280px; height: 800px; margin: 0 auto; }
+
+  /* ---------- HUD ---------- */
+  #hud { position: absolute; inset: 0; pointer-events: none; display: none; }
+  #hud.show { display: block; }
+  .panel { background: rgba(12, 20, 10, 0.72); border: 1px solid rgba(255, 233, 176, 0.35); border-radius: 10px; padding: 8px 10px; }
+
+  #vitals { position: absolute; top: 10px; left: 10px; width: 250px; }
+  #vitals h1 { font-size: 15px; letter-spacing: 1px; color: #ffe9b0; margin-bottom: 6px; }
+  #vitals h1 span { font-size: 11px; color: #b8c9a8; font-weight: normal; }
+  .bar-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; font-size: 11px; }
+  .bar-row .lab { width: 52px; color: #d8e6c8; }
+  .bar { flex: 1; height: 11px; background: rgba(0,0,0,0.6); border-radius: 6px; overflow: hidden; }
+  .bar > div { height: 100%; border-radius: 6px; }
+  #hpBar { background: #e74c3c; }
+  #hungerBar { background: #f39c12; }
+  #warmthBar { background: #e67e22; }
+  #stamBar { background: #5dade2; }
+  .bar-row .val { width: 52px; text-align: right; color: #fff; }
+  #xpBar { background: #9b59b6; }
+  #levelText { font-size: 11px; color: #d8c9ff; margin-top: 4px; }
+
+  #clockBox { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); text-align: center; }
+  #clockBox .dayline { font-size: 14px; font-weight: bold; color: #ffe9b0; text-shadow: 0 1px 3px #000; }
+  #clockBox .sub { font-size: 11px; color: #d8e6c8; text-shadow: 0 1px 3px #000; }
+
+  #quests { position: absolute; top: 10px; right: 10px; width: 270px; }
+  #quests h2 { font-size: 12px; color: #ffe9b0; letter-spacing: 1px; margin-bottom: 4px; }
+  .qcur { font-size: 13px; font-weight: bold; color: #fff; }
+  .qdesc { font-size: 11px; color: #d8e6c8; margin: 2px 0 4px; }
+  .qnext { font-size: 11px; color: #9ab08a; }
+  .qdone { font-size: 11px; color: #8fd08a; margin-top: 4px; }
+
+  #hotbar { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; pointer-events: auto; }
+  .slot { position: relative; width: 64px; height: 58px; background: rgba(12, 20, 10, 0.75); border: 2px solid rgba(255, 233, 176, 0.35); border-radius: 8px; text-align: center; cursor: pointer; }
+  .slot.selected { border-color: #ffd34d; box-shadow: 0 0 10px rgba(255, 211, 77, 0.6); }
+  .slot.empty { opacity: 0.45; }
+  .slot .key { position: absolute; top: 2px; left: 4px; font-size: 10px; color: #ffe9b0; }
+  .slot .glyph { display: block; font-size: 22px; margin-top: 8px; }
+  .slot .count { position: absolute; top: 2px; right: 5px; font-size: 12px; font-weight: bold; color: #fff; }
+  .slot .sname { display: block; font-size: 9px; color: #d8e6c8; margin-top: 1px; }
+
+  #minimapBox { position: absolute; right: 10px; bottom: 10px; text-align: right; }
+  #minimapBox .cap { font-size: 10px; color: #d8e6c8; margin-bottom: 2px; text-shadow: 0 1px 3px #000; }
+  #minimap { border: 1px solid rgba(255, 233, 176, 0.4); border-radius: 6px; background: #22331f; }
+
+  #sideBtns { position: absolute; left: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 6px; pointer-events: auto; }
+  .hbtn { background: rgba(12, 20, 10, 0.8); color: #ffe9b0; border: 1px solid rgba(255, 233, 176, 0.45); border-radius: 8px; padding: 7px 12px; font-size: 13px; cursor: pointer; }
+  .hbtn:hover { background: rgba(60, 80, 40, 0.9); }
+
+  #toasts { position: absolute; top: 150px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 5px; align-items: center; }
+  .toast { background: rgba(12, 20, 10, 0.85); border: 1px solid rgba(255, 233, 176, 0.4); color: #fff; border-radius: 8px; padding: 6px 14px; font-size: 13px; }
+  .toast.good { border-color: #7dff7d; }
+  .toast.warn { border-color: #ff8c42; color: #ffd9b0; }
+
+  #prompt { position: absolute; bottom: 82px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.6); border-radius: 6px; padding: 5px 12px; font-size: 13px; color: #ffe9b0; display: none; }
+  #prompt.show { display: block; }
+
+  #warnBanner { position: absolute; top: 96px; left: 50%; transform: translateX(-50%); background: rgba(120, 10, 10, 0.85); border: 1px solid #ff5a4a; border-radius: 8px; padding: 6px 14px; font-size: 13px; font-weight: bold; color: #fff; display: none; }
+  #warnBanner.show { display: block; }
+
+  #helpHint { position: absolute; left: 10px; bottom: 120px; font-size: 10px; color: rgba(255,255,255,0.55); text-shadow: 0 1px 2px #000; }
+
+  /* ---------- Menus ---------- */
+  .menu { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 460px; max-height: 560px; overflow-y: auto; background: rgba(14, 24, 12, 0.95); border: 2px solid #ffe9b0; border-radius: 12px; padding: 14px; display: none; pointer-events: auto; }
+  .menu.open { display: block; }
+  .menu h2 { font-size: 16px; color: #ffe9b0; margin-bottom: 4px; }
+  .menu .sub { font-size: 11px; color: #b8c9a8; margin-bottom: 10px; }
+  .menu .close { float: right; background: none; border: 1px solid #ffe9b0; color: #ffe9b0; border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+  .recipe { display: flex; gap: 8px; align-items: center; padding: 7px 8px; border: 1px solid rgba(255, 233, 176, 0.25); border-radius: 8px; margin-bottom: 6px; cursor: pointer; }
+  .recipe:hover { background: rgba(255, 233, 176, 0.08); }
+  .recipe.blocked { opacity: 0.45; cursor: default; }
+  .recipe.selected { border-color: #ffd34d; box-shadow: 0 0 8px rgba(255, 211, 77, 0.5); }
+  .ricon { font-size: 20px; }
+  .rname { font-weight: bold; font-size: 13px; width: 110px; }
+  .rcost { font-size: 11px; color: #ffd34d; width: 130px; }
+  .rdesc { font-size: 11px; color: #d8e6c8; flex: 1; }
+
+  /* ---------- Screens ---------- */
+  .screen { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(8, 14, 8, 0.82); z-index: 10; }
+  .screen.open { display: flex; }
+  .card { text-align: center; max-width: 560px; padding: 30px; }
+  .card h1 { font-size: 52px; color: #ffd34d; letter-spacing: 2px; text-shadow: 0 3px 12px rgba(0,0,0,0.8); }
+  .card h2 { font-size: 20px; color: #ffe9b0; margin: 6px 0 14px; font-weight: normal; font-style: italic; }
+  .card p { font-size: 14px; line-height: 1.6; color: #e8e2cc; margin-bottom: 12px; }
+  .card .stats { font-size: 13px; color: #ffd34d; margin-bottom: 16px; }
+  .bigbtn { background: #e67e22; color: #fff; border: none; border-radius: 10px; padding: 13px 34px; font-size: 18px; font-weight: bold; cursor: pointer; margin: 4px; }
+  .bigbtn:hover { background: #f39c12; }
+  .ghostbtn { background: transparent; color: #ffe9b0; border: 1px solid #ffe9b0; border-radius: 10px; padding: 10px 22px; font-size: 14px; cursor: pointer; margin: 4px; }
+  #howPanel { display: none; text-align: left; background: rgba(0,0,0,0.4); border-radius: 10px; padding: 12px 16px; margin: 10px 0; font-size: 13px; line-height: 1.7; }
+  #howPanel.open { display: block; }
+  #howPanel b { color: #ffd34d; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="1280" height="800"></canvas>
+
+  <div id="hud">
+    <div id="vitals" class="panel">
+      <h1>🧭 WARDEN <span>· Embervale</span></h1>
+      <div class="bar-row"><span class="lab">❤️ Health</span><div class="bar"><div id="hpBar"></div></div><span class="val" id="hpText">100 / 100</span></div>
+      <div class="bar-row"><span class="lab">🍖 Hunger</span><div class="bar"><div id="hungerBar"></div></div><span class="val" id="hungerText">100 / 100</span></div>
+      <div class="bar-row"><span class="lab">🔥 Warmth</span><div class="bar"><div id="warmthBar"></div></div><span class="val" id="warmthText">100 / 100</span></div>
+      <div class="bar-row"><span class="lab">⚡ Stamina</span><div class="bar"><div id="stamBar"></div></div><span class="val"></span></div>
+      <div class="bar-row"><span class="lab">✨ XP</span><div class="bar"><div id="xpBar"></div></div><span class="val"></span></div>
+      <div id="levelText">Level 1 · 0 / 60 XP</div>
+    </div>
+
+    <div id="clockBox">
+      <div class="dayline" id="dayText">Day 1 / 5</div>
+      <canvas id="clockCanvas" width="64" height="64"></canvas>
+      <div class="sub"><span id="weatherText">Clear</span> · <span id="biomeText">Verdant Meadow</span></div>
+    </div>
+
+    <div id="quests" class="panel">
+      <h2>⚔️ QUESTS</h2>
+      <div id="questList"></div>
+    </div>
+
+    <div id="hotbar"></div>
+
+    <div id="minimapBox">
+      <div class="cap">MAP — 🟠 fire · 🔴 creature · ⚪ you</div>
+      <canvas id="minimap" width="160" height="160"></canvas>
+    </div>
+
+    <div id="sideBtns">
+      <button class="hbtn" id="craftBtn">🛠️ Craft (C)</button>
+      <button class="hbtn" id="buildBtn">🏕️ Build (B)</button>
+      <button class="hbtn" id="muteBtn">🔊 Sound</button>
+    </div>
+
+    <div id="toasts"></div>
+    <div id="prompt"></div>
+    <div id="warnBanner"></div>
+    <div id="helpHint">WASD move · Click attack / gather · E gather · C craft · B build · Shift sprint · Space dodge</div>
+  </div>
+
+  <div id="craftPanel" class="menu">
+    <button class="close" id="craftClose">✕</button>
+    <h2>🛠️ Crafting</h2>
+    <div class="sub">Click a recipe to craft it. Cooking needs a campfire nearby.</div>
+    <div id="craftList"></div>
+  </div>
+
+  <div id="buildPanel" class="menu">
+    <button class="close" id="buildClose">✕</button>
+    <h2>🏕️ Build</h2>
+    <div class="sub">Pick a building, then click a free tile to place it.</div>
+    <div id="buildList"></div>
+  </div>
+
+  <div id="titleScreen" class="screen open">
+    <div class="card">
+      <h1>EMBERVALE</h1>
+      <h2>Survive the Ashen Vale</h2>
+      <p>You are the Warden, last keeper of a valley where ash falls like snow and the night
+      brings things with cold eyes. Gather wood and stone, raise a campfire before dark,
+      craft tools, build shelter, and live to see the dawn of the fifth day.</p>
+      <p>Three lands meet here — the <b style="color:#8fd08a">Verdant Meadow</b>, the
+      <b style="color:#ff8c42">Ember Wastes</b> and the
+      <b style="color:#a8c8e8">Frostwood</b> — each with its own food, wood and dangers.</p>
+      <button class="bigbtn" id="startBtn">▶ Start Surviving</button>
+      <button class="ghostbtn" id="howBtn">How to play</button>
+      <div id="howPanel"><div id="helpList"></div></div>
+      <p style="font-size:11px;color:#9ab08a">Keyboard + mouse · Works offline · An original game built for make.fun</p>
+    </div>
+  </div>
+
+  <div id="pauseScreen" class="screen">
+    <div class="card">
+      <h1 style="font-size:36px">PAUSED</h1>
+      <p>The vale waits for you.</p>
+      <button class="bigbtn" id="resumeBtn">▶ Resume</button>
+      <button class="ghostbtn" id="restartBtn">↻ Restart</button>
+    </div>
+  </div>
+
+  <div id="overScreen" class="screen">
+    <div class="card">
+      <h1 style="font-size:36px">THE VALE CLAIMS YOU</h1>
+      <p>The cold and the dark are patient. The Warden's fire has gone out.</p>
+      <div class="stats" id="overStats"></div>
+      <button class="bigbtn" id="againBtn">↻ Try Again</button>
+    </div>
+  </div>
+
+  <div id="winScreen" class="screen">
+    <div class="card">
+      <h1 style="font-size:36px">🏆 FIVE DAWNS</h1>
+      <p>You survived the Ashen Vale! The fifth sun rises over your camp, the wisps retreat,
+      and the valley is yours. The Warden endures.</p>
+      <div class="stats" id="winStats"></div>
+      <button class="bigbtn" id="winAgainBtn">↻ Play Again</button>
+    </div>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
